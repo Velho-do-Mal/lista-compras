@@ -430,8 +430,13 @@ def aplicar_edicoes_lista(lista_id: int, df: pd.DataFrame, edited: dict, added: 
         for pos in deleted:
             _remover_item(cur, int(df.iloc[pos]["id"]))
 
+        removidos = []
         for pos, mud in edited.items():
             item_id = int(df.iloc[int(pos)]["id"])
+            if mud.get("remover"):
+                _remover_item(cur, item_id)
+                removidos.append(str(df.iloc[int(pos)]["produto"]))
+                continue
             sets, vals = [], []
             if "produto" in mud and mud["produto"]:
                 pid = _id_produto(cur, mud["produto"])
@@ -465,6 +470,8 @@ def aplicar_edicoes_lista(lista_id: int, df: pd.DataFrame, edited: dict, added: 
                 _sincronizar_estoque_item(cur, item_id)
                 if m := _regra_primeira_compra(cur, item_id):
                     msgs.append(m)
+        if removidos:
+            msgs.append("Removido da lista: " + ", ".join(removidos))
 
         for linha in added:
             nome = linha.get("produto")

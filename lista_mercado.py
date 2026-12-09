@@ -139,13 +139,14 @@ def render(tipo: str) -> None:
 
     ocultar = st.toggle("Ocultar itens já comprados", key=f"_ocultar_{tipo}")
     vis = itens[~itens["comprado"]].reset_index(drop=True) if ocultar else itens
+    vis = vis.assign(remover=False)
 
     ui.editor_persistente(
         f"lista_{lista_id}_{int(ocultar)}",
         vis,
         partial(db.aplicar_edicoes_lista, lista_id),
         num_rows="dynamic",
-        column_order=["comprado", "produto", "quantidade", "unidade", "preco_unitario", "subtotal"],
+        column_order=["comprado", "produto", "quantidade", "unidade", "preco_unitario", "subtotal", "remover"],
         column_config={
             "comprado": st.column_config.CheckboxColumn("✅", width=36, default=False),
             "produto": st.column_config.SelectboxColumn(
@@ -154,8 +155,10 @@ def render(tipo: str) -> None:
             "unidade": st.column_config.TextColumn("Un", disabled=True, width=40),
             "preco_unitario": st.column_config.NumberColumn("Preço", min_value=0, step=0.01, format="%.2f", width=64),
             "subtotal": st.column_config.NumberColumn("Total", disabled=True, format="%.2f", width=70),
+            "remover": st.column_config.CheckboxColumn(
+                "🗑️", width=36, default=False, help="Marque para remover o item desta lista"),
         },
     )
-    st.caption("Marque ✅ ao colocar no carrinho. O preço alterado aqui vale só para esta lista "
+    st.caption("Marque ✅ ao colocar no carrinho e 🗑️ para tirar o item da lista. O preço alterado aqui vale só para esta lista "
                "(exceto na primeira compra do produto, que atualiza o cadastro). "
                "A lista em si não pode ser apagada.")
