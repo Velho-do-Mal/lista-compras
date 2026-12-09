@@ -407,15 +407,28 @@ def adicionar_produto_novo(lista_id: int, nome: str, unidade: str, preco: float,
         )
 
 
+def _remover_item(cur, item_id: int) -> None:
+    """Remove o item da lista (a lista permanece), estornando o estoque lançado."""
+    cur.execute("UPDATE itens_lista SET comprado=FALSE WHERE id=%s", (item_id,))
+    _sincronizar_estoque_item(cur, item_id)
+    cur.execute("DELETE FROM itens_lista WHERE id=%s", (item_id,))
+
+
+def remover_itens(lista_id: int, item_ids: list[int]) -> int:
+    with cursor() as cur:
+        cur.execute("SELECT id FROM itens_lista WHERE lista_id=%s AND id = ANY(%s)", (lista_id, item_ids))
+        ids = [r["id"] for r in cur.fetchall()]
+        for item_id in ids:
+            _remover_item(cur, item_id)
+    return len(ids)
+
+
 def aplicar_edicoes_lista(lista_id: int, df: pd.DataFrame, edited: dict, added: list, deleted: list) -> list[str]:
     msgs: list[str] = []
     with cursor() as cur:
         # remoções: estorna o estoque lançado e apaga o item (a lista permanece)
         for pos in deleted:
-            item_id = int(df.iloc[pos]["id"])
-            cur.execute("UPDATE itens_lista SET comprado=FALSE WHERE id=%s", (item_id,))
-            _sincronizar_estoque_item(cur, item_id)
-            cur.execute("DELETE FROM itens_lista WHERE id=%s", (item_id,))
+            _remover_item(cur, int(df.iloc[pos]["id"]))
 
         for pos, mud in edited.items():
             item_id = int(df.iloc[int(pos)]["id"])

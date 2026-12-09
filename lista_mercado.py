@@ -93,6 +93,28 @@ def _adicionar(lista_id: int, produtos) -> None:
                     st.error(str(e))
 
 
+def _remover(lista_id: int, itens) -> None:
+    if itens.empty:
+        return
+    with st.expander("🗑️ Remover itens da lista", expanded=False):
+        with st.form(f"_rem_{lista_id}", clear_on_submit=True, border=False):
+            rotulos = {
+                int(r.id): f"{'✅ ' if r.comprado else ''}{r.produto} — {r.quantidade:g} {r.unidade} · {ui.brl(r.subtotal)}"
+                for r in itens.itertuples()
+            }
+            ids = st.multiselect("Itens a remover", list(rotulos), format_func=rotulos.get,
+                                 placeholder="Escolha os itens…")
+            st.caption("Remove só desta lista: o produto continua no cadastro. "
+                       "Itens já marcados ✅ têm o estoque estornado.")
+            if st.form_submit_button("Remover selecionados", type="primary", width="stretch"):
+                if not ids:
+                    st.warning("Escolha ao menos um item.")
+                else:
+                    n = db.remover_itens(lista_id, [int(i) for i in ids])
+                    ui.flash(f"{n} item(ns) removido(s) da lista.", "🗑️")
+                    st.rerun()
+
+
 def render(tipo: str) -> None:
     hoje = date.today()
     if tipo == "semanal":
@@ -132,6 +154,7 @@ def render(tipo: str) -> None:
     )
     st.caption("Marque ✅ ao colocar no carrinho. O preço alterado aqui vale só para esta lista "
                "(exceto na primeira compra do produto, que atualiza o cadastro). "
-               "Para remover um item, selecione a linha e use a lixeira. A lista em si não pode ser apagada.")
+               "A lista em si não pode ser apagada.")
 
     _adicionar(lista_id, produtos)
+    _remover(lista_id, itens)
