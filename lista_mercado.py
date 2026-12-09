@@ -63,7 +63,7 @@ def _seletor_lista(tipo: str, ref_atual: date, rotulo) -> int | None:
 
 
 def _adicionar(lista_id: int, produtos) -> None:
-    with st.expander("🔎 Adicionar produtos", expanded=False):
+    with st.popover("➕ Adicionar produtos", width="stretch"):
         ativos = produtos[produtos["ativo"]]
         with st.form(f"_add_{lista_id}", clear_on_submit=True, border=False):
             ids = st.multiselect(
@@ -94,9 +94,7 @@ def _adicionar(lista_id: int, produtos) -> None:
 
 
 def _remover(lista_id: int, itens) -> None:
-    if itens.empty:
-        return
-    with st.expander("🗑️ Remover itens da lista", expanded=False):
+    with st.popover("🗑️ Remover itens", width="stretch", disabled=itens.empty):
         with st.form(f"_rem_{lista_id}", clear_on_submit=True, border=False):
             rotulos = {
                 int(r.id): f"{'✅ ' if r.comprado else ''}{r.produto} — {r.quantidade:g} {r.unidade} · {ui.brl(r.subtotal)}"
@@ -133,6 +131,12 @@ def render(tipo: str) -> None:
     produtos = db.listar_produtos()
     ui.cards_df(itens)
 
+    col_add, col_rem = st.columns(2)
+    with col_add:
+        _adicionar(lista_id, produtos)
+    with col_rem:
+        _remover(lista_id, itens)
+
     ocultar = st.toggle("Ocultar itens já comprados", key=f"_ocultar_{tipo}")
     vis = itens[~itens["comprado"]].reset_index(drop=True) if ocultar else itens
 
@@ -155,6 +159,3 @@ def render(tipo: str) -> None:
     st.caption("Marque ✅ ao colocar no carrinho. O preço alterado aqui vale só para esta lista "
                "(exceto na primeira compra do produto, que atualiza o cadastro). "
                "A lista em si não pode ser apagada.")
-
-    _adicionar(lista_id, produtos)
-    _remover(lista_id, itens)
