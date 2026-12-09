@@ -13,8 +13,10 @@ from __future__ import annotations
 
 import os
 import time
+import tomllib
 from contextlib import contextmanager
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 import psycopg2
@@ -100,17 +102,43 @@ CREATE OR REPLACE TRIGGER trg_bloquear_delete_lista
 
 
 # --------------------------------------------------------------------------- conexão
-def _database_url() -> str:
+def _procurar_url(dados) -> str | None:
+    """Procura uma URL postgres em qualquer formato comum de secrets:
+    [database] url=..., DATABASE_URL=..., [connections.postgresql] url=..., etc."""
     try:
-        return st.secrets["database"]["url"]
-    except (KeyError, FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
-        url = os.environ.get("DATABASE_URL")
-        if not url:
-            raise RuntimeError(
-                "Configure a conexão em .streamlit/secrets.toml ([database] url = ...) "
-                "ou na variável de ambiente DATABASE_URL."
-            )
-        return url
+        itens = dict(dados).items()
+    except (TypeError, ValueError):
+        return None
+    preferidas = ("url", "database_url", "db_url", "postgres_url", "neon_url", "uri")
+    for chave, valor in sorted(itens, key=lambda kv: str(kv[0]).lower() not in preferidas):
+        if isinstance(valor, str) and valor.strip().startswith(("postgresql://", "postgres://")):
+            return valor.strip()
+        if not isinstance(valor, str):
+            if (achou := _procurar_url(valor)):
+                return achou
+    return None
+
+
+def _database_url() -> str:
+    if url := os.environ.get("DATABASE_URL"):
+        return url.strip()
+    # 1) st.secrets (Streamlit Cloud ou .streamlit/secrets.toml da pasta de execução)
+    try:
+        if url := _procurar_url(st.secrets):
+            return url
+    except Exception:  # noqa: BLE001 - sem arquivo de secrets
+        pass
+    # 2) secrets.toml ao lado do app (quando o streamlit é iniciado de outra pasta)
+    arquivo = Path(__file__).resolve().parent / ".streamlit" / "secrets.toml"
+    if arquivo.exists():
+        with arquivo.open("rb") as f:
+            if url := _procurar_url(tomllib.load(f)):
+                return url
+    raise RuntimeError(
+        "URL do banco não encontrada. No Streamlit Cloud, abra Settings → Secrets e cole:\n\n"
+        '[database]\nurl = "postgresql://usuario:senha@host/neondb?sslmode=require"\n\n'
+        "Localmente, use o arquivo .streamlit/secrets.toml (mesmo formato) ou a variável DATABASE_URL."
+    )
 
 
 @st.cache_resource(show_spinner=False)
